@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" data-style="b"><head><meta charset="utf-8">
+<title>8-bit microprocessor core</title>
+<meta name="description" content="Interactive walkthrough of an 8-bit accumulator microprocessor core laid out in a 65 nm process. Hover or tap a block on the chip map and the layout zooms in, with a side panel showing what the block does, its size, delays, schematic and simulation waveforms. Also a VLSI layout viewer, chip floorplan explorer and project showcase page. Dark black and white look with floating rounded panels over a full-window chip layout.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#000,#f2f2f2);--line:light-dark(#8a8a8a,#6a6a6a);--soft:light-dark(#f1f1ee,#232323);--hot:light-dark(#b3001b,#ff6b6b);--sch:light-dark(#1f4fbf,#7fa6ff);--ext:light-dark(#b3001b,#ff6b6b)}
+:root[data-theme]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Times New Roman",Times,"Liberation Serif",serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);padding:5px 11px;min-height:36px;cursor:pointer;border-radius:0}
+button:hover{background:var(--soft)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+img{max-width:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{display:grid;grid-template:auto minmax(0,1fr)/auto minmax(0,1fr) minmax(360px,430px);height:100%;min-height:620px}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;padding:12px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:26px;line-height:1.1;margin:0}
+header p{margin:0}
+#mapcol{padding:12px 0 12px 18px;display:flex;flex-direction:column;gap:6px;height:100%}
+#mapcol p{margin:0;font-size:15px;line-height:1.25;width:min(250px,100%)}
+#mapbox{flex:1;min-height:0;display:flex}
+#map{position:relative;background:#000;--h:max(420px,min(100vh - 135px,(100vw - 820px)*1.647));height:var(--h);width:calc(var(--h)*.60714);flex:none}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}
+#map button{position:absolute;background:none;border:1px solid transparent;padding:0;min-height:0;color:#fff}
+#map button.path{border-color:#ffe14d;background:#ffe14d38}
+#map button.on{border:2px solid #fff;background:#ffffff2e;box-shadow:0 0 0 1px #000}
+#map button.lock{border-color:#ffe14d;border-width:3px}
+#stagecol{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:12px 14px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#where{font-weight:bold;font-size:20px;margin-right:auto;line-height:1.15}
+#stage{position:relative;background:#000;overflow:hidden;touch-action:pan-y;cursor:grab}
+#stage.drag{cursor:grabbing}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#load{position:absolute;left:14px;top:12px;color:#fff;margin:0}
+#layers button{font-size:15px;padding:3px 9px;min-height:32px}
+#layers i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1px solid #000}
+#panel{border-left:1px solid var(--line);overflow-y:auto;padding:14px 18px 40px}
+@media(max-width:1080px){#app{height:auto;min-height:0;grid-template:auto auto auto/minmax(110px,30%) minmax(0,1fr)}#panel{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);overflow:visible}#map{height:auto;width:100%;aspect-ratio:2720/4480;align-self:flex-start}#mapbox{flex:none}#mapcol{height:auto}#stagecol{grid-template-rows:auto minmax(320px,1fr) auto}}
+@media(max-width:600px){#stagecol{padding:10px 12px 10px 8px}#mapcol{padding:10px 0 10px 12px}#where{width:100%;font-size:18px}header,#panel{padding-inline:12px}#mapcol p{font-size:14px}}
+</style>
+<div id="app">
+<header><h1>8-bit microprocessor core</h1><p>Adrian Lazzi, EE E4321 Final Project, Fall 2026</p></header>
+<div id="mapcol"><div id="mapbox"><div id="map" aria-label="Chip map"><canvas></canvas></div></div><p id="hint">Hover over a block to zoom in. Click to lock it.</p></div>
+<div id="stagecol">
+<div class="row"><span id="where">Complete core</span><button id="prev">Previous</button><button id="next">Next</button><button id="home">Whole core</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">-</button></div>
+<div id="stage"><canvas></canvas><p id="load">Loading layout...</p></div>
+<div class="row" id="layers" role="group" aria-label="Layers shown"></div>
+</div>
+<style>
+#panel h2{font-size:24px;line-height:1.1;margin:0 0 8px}#panel h3{font-size:18px;margin:22px 0 6px}
+#panel p{margin:0 0 10px}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:12px 0;padding:8px 0;border-block:1px solid var(--line)}
+.facts dt{font-weight:bold}.facts dd{margin:0}
+.bar{display:grid;grid-template-columns:78px minmax(0,1fr);gap:0 8px;align-items:center;font-size:15px;line-height:1.25}
+.bar b{grid-column:1/-1;font-size:16px;margin-top:8px}
+.bar span i{display:inline-block;height:13px;vertical-align:-1px;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid var(--line);padding:3px 5px;text-align:left}
+.scroll{overflow-x:auto}.scroll th,.scroll td{text-align:center;padding:3px 4px}
+#ops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:8px}#ops button{padding:4px 2px}
+#subs{display:grid;gap:5px}#subs button{text-align:left;line-height:1.25;padding:6px 9px}
+figure{margin:0 0 14px}figure button{padding:0;border:0;display:block;width:100%;background:#000;cursor:zoom-in}figure img{width:100%}
+figcaption{font-size:15px;line-height:1.3;margin-top:4px}
+#wv{width:100%;display:block;background:#000;touch-action:pan-y}
+#wbtn button{font-size:15px;padding:2px 7px;min-height:32px}.note{font-size:15px;line-height:1.3;margin-top:6px!important}
+pre{font:15px/1.35 "Courier New",monospace;overflow-x:auto;margin:0}
+dialog{padding:0;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:96vw;max-height:96vh}dialog img{max-width:94vw;max-height:84vh;width:1300px;object-fit:contain;background:#000}dialog div{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 12px}
+dialog::backdrop{background:#000c}
+</style>
+<aside id="panel" aria-live="polite"></aside>
+</div>
+<style>/* shared bubble shapes */
+body{font-family:var(--f);font-size:16px;line-height:1.5}
+button{border-radius:999px;border:1px solid transparent;background:var(--chip);padding:6px 15px;transition:background .15s,color .15s,transform .15s}
+button:hover{background:var(--chip2)}button:active{transform:scale(.97)}
+button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
+button:focus-visible{outline-color:var(--acc)}
+h1,#panel h2,#panel h3,#where{font-family:var(--f);font-weight:600;letter-spacing:-.015em}
+#map,#stage,#wv,figure button{border-radius:var(--rad);overflow:hidden}
+#map button,#map button:hover{border-radius:5px;background:none;transform:none}#map button.on{background:#ffffff2e}#map button.path{background:#ffe14d38}
+#map button.on,#map button.lock{border-color:var(--acc)}
+figure button{padding:0;background:#000}
+#layers i{border:0;border-radius:50%;width:10px;height:10px}
+#layers button{padding:4px 13px}#layers button[aria-pressed=false]{background:transparent;border-color:var(--line)}#layers button[aria-pressed=true]{background:var(--chip);color:var(--ink)}
+#subs{gap:7px}#subs button{border-radius:18px;padding:10px 15px}#ops button{padding:7px 2px}
+#wbtn{margin-bottom:8px}#wbtn button{padding:3px 11px}
+.bar span i{border-radius:99px;height:10px;vertical-align:0}
+.facts{border:0;background:var(--card);border-radius:18px;padding:14px 16px;gap:6px 16px}.facts dt,.bar b{font-weight:600}
+table{border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}td,th{border:0;border-top:1px solid var(--line);padding:6px 8px}tr:first-child>*{border-top:0}
+pre{background:var(--card);border-radius:14px;padding:12px 14px;font-size:14px}
+dialog{border-radius:20px;border:0;background:var(--card)}
+header,#panel{border-color:var(--line)}
+/* B: Floating glass over a full-screen layout */
+[data-style=b]{color-scheme:dark;--f:Outfit,system-ui,sans-serif;--rad:22px;--bg:#0e0e10;--ink:#fafafa;--line:#34343a;--chip:#232328;--chip2:#32323a;--card:#19191d;--acc:#fff;--onacc:#0e0e10;--sch:#8f8f99;--ext:#fff;--hot:#fff}
+[data-style=b] body{font-size:17px}
+@media(min-width:1081px){
+[data-style=b] #app{display:block;position:relative;overflow:hidden}
+[data-style=b] header{position:absolute;z-index:3;left:24px;top:18px;padding:0;border:0;display:block;color:#fafafa;width:300px}
+[data-style=b] #stagecol{position:absolute;inset:0;display:block;padding:0}
+[data-style=b] #stage{position:absolute;inset:0;border-radius:0}
+[data-style=b] #stagecol>.row{position:absolute;z-index:2;left:calc(var(--mw) + 48px);right:464px;justify-content:center}
+[data-style=b] #stagecol>.row:first-child{top:18px}[data-style=b] #layers{bottom:18px}
+[data-style=b] #where{color:#fff;margin-right:8px;width:100%;text-align:center}
+[data-style=b] #stagecol>.row button{backdrop-filter:blur(14px)}
+[data-style=b] #layers button[aria-pressed=false]{background:#0e0e10b3;border-color:#77777f;text-decoration:line-through}
+[data-style=b] #mapcol{position:absolute;z-index:2;left:20px;top:96px;height:auto;padding:0}
+[data-style=b]{--mw:calc((100vh - 170px)*.42)}
+[data-style=b] #stagecol>.row button:not([aria-pressed=true]){background:#232328e6}
+[data-style=b] #stagecol>.row button:hover{background:#3a3a42}
+[data-style=b] #map{width:var(--mw);height:calc(var(--mw)*1.647);box-shadow:0 0 0 1px #3a3a42}
+[data-style=b] #mapcol p{color:#fafafa}
+[data-style=b] #panel{position:absolute;z-index:2;right:16px;top:16px;bottom:16px;width:430px;border:1px solid var(--line);border-radius:28px;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(22px);padding:22px 22px 40px}
+}
+@media(min-width:1081px){#map{--h:max(400px,min(100vh - 200px,(100vw - 1000px)*1.5))}[data-style=b] #mapcol{top:112px}[data-style=b] header{width:auto;max-width:290px}[data-style=b] h1{font-size:23px}[data-style=b] header p{font-size:15px;line-height:1.3;margin-top:4px}#stagecol>.row:first-child button{padding:6px 12px}}
+</style>
+<dialog id="big"><img alt=""><div><span></span><button>Close</button></div></dialog>
+<script>
+{
+const $=s=>document.querySelector(s),X0=4.5,Y0=4.2,S=100,W=2720,H=4480;
+const LAY=[['nw','N-well','#968c3c'],['od','Diffusion','#3cbe5a'],['po','Poly','#e13c3c'],['m1','M1','#4678ff'],['m2','M2','#ffb028'],['m3','M3','#28cdaa'],['m4','M4','#bebec8']];
+const D=[11.58,29.07];
+const f=(src,cap)=>({src,cap});
+/* r = [left, top, right, bottom] in um, y measured downward */
+const B=[
+{id:'core',name:'Complete core',r:[4.5,4.2,31.7,49],
+ html:`<p>An 8-bit accumulator-based microprocessor core with eight instructions and eight bytes of on-chip SRAM. Each instruction takes one clock cycle. Data runs down the datapath in eight bit slices, and the PLA on the left decodes the instruction into control signals.</p>`,
+ facts:[['Speed','2 GHz in schematic, 1 GHz in extracted layout'],['Area','1036 um^2, or about 1100 um^2 with the overflow logic'],['Power at 500 MHz','797.4 uW schematic, 971.9 uW extracted'],['Power at 2 GHz','1.293 mW schematic, 0.647 pJ per instruction'],['Bit pitch','2.1 um'],['Checks','Passes DRC and LVS in Calibre']],
+ ops:1,bars:[['Average power, 500 MHz',797.4,971.9,'uW'],['Peak power observed, 500 MHz',2.9,6.4,'mW','~'],['Energy per instruction, 500 MHz',1.595,1.944,'pJ']],barh:'Power',
+ lanes:['PHI1','PHI2','=internal_bus','=acc'],win:-1,
+ figs:[f('v2g','Full 9 ns test at 2 GHz (schematic) with no vector errors.'),f('psch','Supply current, Spectre schematic at 500 MHz.'),f('pext','Supply current, Spectre extracted at 500 MHz.'),f('notes1','Handwritten notes: floorplan and bus signals.'),f('notes3','Handwritten notes: layout image with bit pitch and supply rails.'),f('lvs','Calibre LVS for the full core: CORRECT.'),f('drc','Calibre DRC results for the full core.')],
+ extra:`<h3>Test programs</h3><table><tr><th>Program</th><th>STORE results</th><th>Passes at</th></tr><tr><td>20 instructions, all eight opcodes</td><td>40, 48, 35</td><td>1 GHz, extracted layout</td></tr><tr><td>18 instructions, no SHIFT</td><td>8, 5, 254</td><td>2 GHz, schematic</td></tr></table>
+ <h3>Routing</h3><p>The internal bus and other long data signals run on M4, which also carries clock, power and ground. GND on M4 sits directly above VDD on M2, and VDD on M4 above GND on M2, for built-in decoupling. The other control signals run mostly on M2 and M3. Turn layers on and off under the layout to see this.</p>`},
+{id:'sram',name:'SRAM',r:[5.6,4.9,29.55,15.8],
+ html:`<p>Holds eight 8-bit words in 4 rows and 16 columns. Address bits A1:A0 pick the row, and A2 picks one column from each adjacent pair, so logical bit i uses column 2i + A2. PHI2 precharges the bitlines, then PHI1 opens the selected wordline.</p>`,
+ facts:[['Size','24.475 x 11.000 um'],['Storage','64 6T bitcells'],['Test','298 cycles on the extracted layout, 154 of 154 reads correct']],
+ subs:[['Precharge',[11.88,4.9,28.8,6.2],'32 PMOS devices pull every bitline to VDD while PHI2 is high.'],['Bitcell array',[11.1,6.13,29.55,9.8],'Four 4x4 tiles of 6T cells. The pull-down is 140 nm, the access device 90 nm and the pull-up 80 nm wide.'],['Row decoder',[5.6,5.9,11.1,11.5],'Four 3-input NAND + inverter drivers, qualified by PHI1.'],['Column mux, read and write',[9.3,9.7,29.05,15.8],'NMOS column mux, sense inverter, tri-state read driver and NOR-gated write pull-downs.']],
+ barh:'Worst observed delay from PHI1',bars:[['Whole-word read',131.56,274.70,'ps'],['Read 0',117.13,255.72,'ps'],['Read 1',27.59,43.13,'ps'],['Write 0',83.29,168.38,'ps'],['Write 1',80.21,164.87,'ps']],
+ lanes:['PHI1','PHI2','mem_read','mem_write','internal_bus<0>','internal_bus<1>','internal_bus<2>','=internal_bus'],win:-1,
+ figs:[f('rd0','Read of a 0 on the extracted layout: PHI1 (red), WL<0> (green) and IOBUS<0> (yellow), 255.72 ps.'),f('wr0','Write from 1 to 0: PHI1 (red), WL<3> (cyan) and the storage nodes Q (yellow) and QB (green), 168.38 ps.'),f('sram_sch','SRAM schematic: row decoder, precharge, bitcell array and column read/write interface.'),f('dec_sch','Row decoder schematic.')],
+ extra:`<h3>Hierarchy</h3><pre>SRAM_module
+|-- SRAM_4x16
+|   \`-- SRAM_4x4 x4
+|-- SRAM_decoder_block_v3
+|   \`-- SRAM_decoder x4
+|-- SRAM_precharge_block
+|   \`-- SRAM_precharge x8
+\`-- SRAM_8bit_RW_Colmux_v2
+    \`-- read/write slice x8</pre>`},
+{id:'latm',name:'Memory latch',r:[D[0],15.82,D[1],18.2],
+ html:`<p>Holds the byte read from the SRAM. It is transparent while PHI1 is high, so the adder and multiplexer still see the operand after the bitlines start precharging again on PHI2.</p><p>The pass transistors are minimum size to reduce the clock load. An input inverter keeps the bare channel of the transmission gate off the incoming wire.</p>`,
+ lanes:['PHI1','internal_bus<1>','mem_latch<1>','internal_bus<2>','mem_latch<2>','=mem_latch'],win:4,
+ figs:[f('latch1','One-bit latch schematic.'),f('latch8','8-bit latch schematic.')]},
+{id:'lata',name:'Accumulator latch (PHI1)',r:[D[0],18.2,D[1],20.6],
+ html:`<p>The first half of the accumulator register. It is transparent while PHI1 is high and holds the old accumulator value while the new result is computed. Its output goes to the shifter.</p><p>Even and odd bits use mirrored latch cells so neighbors share n-wells and M2 power rails.</p>`,
+ lanes:['PHI1','net24<0>','net24<1>','net24<2>','net24<3>','=net24'],win:5,
+ figs:[f('latch1','One-bit latch schematic.'),f('latch8','8-bit latch schematic.')]},
+{id:'qual',name:'Shift control',r:[5.35,16.1,11.55,19.85],
+ html:`<p>Three AND gates combine instr<3:5> with the bypass signal from the PLA to make the shifter selects s0, s1 and s2. When bypass is high all three are held at 0, so the accumulator passes through the shifter unchanged. The latch above them holds the bypass signal.</p>`,
+ lanes:['PHI1','byp','s0','s1','s2'],win:-1,figs:[f('notes4','Handwritten notes: schematics and sizing.')]},
+{id:'shift',name:'Shifter',r:[D[0],20.6,D[1],28.0],
+ html:`<p>A three-level logarithmic left shifter: by 1, by 2 and by 4. Each bit is a transmission gate mux followed by an inverter, with minimum-size devices (about 150 nm wide) to keep the load on the select lines low.</p><p>The first row has extra input inverters so the final output has the correct polarity. ADD and SUB also pass through here, with the shift bypassed.</p>`,
+ facts:[['Mux cells','24 (3 rows of 8)'],['Slowest path','S0 to Y7, about 132 ps extracted']],
+ subs:[['Shift by 1',[11.58,20.56,29.07,23.4],'Row with input inverters, select s0.'],['Shift by 2',[11.58,23.35,29.07,25.75],'Select s1.'],['Shift by 4',[11.58,25.7,29.07,28.15],'Select s2.']],
+ barh:'Delay',bars:[['Data to output (A0 to Y7)',50,114,'ps','~'],['Control to output (S0 to Y7)',55,132,'ps','~']],
+ lanes:['PHI1','s0','net24<0>','net36<0>','net36<1>','net36<2>','net36<3>','=net36'],win:6,
+ figs:[f('shift_sch','Shifter schematic, with a separate select for each of the three stages.'),f('sh_ext','Extracted layout, control to output (S changes from 110 to 111).'),f('sh_ext_d','Extracted layout, data to output (A0 to Y7).')]},
+{id:'add',name:'Adder/subtractor',r:[D[0],28.0,31.06,38.35],
+ html:`<p>An 8-bit ripple-carry adder built from four even/odd slice pairs. For SUB, the memory operand is inverted and the carry in is set to 1. An XNOR on the right end of the carry chain gives the signed overflow flag.</p><p>SUB is the critical path of the whole processor. It was measured with 0 - 1 = 255, which forces a long carry propagation.</p>`,
+ subs:[['Operand inversion',[11.58,28.0,29.07,30.3],'XOR and XNOR cells that invert the memory operand for SUB.'],['Carry chain and sum',[11.58,30.3,29.07,38.2],'Alternating even and odd full adder cells.'],['Overflow',[28.4,35.2,31.06,38.35],'The only block that extends past the datapath edge.']],
+ barh:'SUB critical path',bars:[['From the buffered clock',277,523,'ps','~'],['Including the clock buffer',303,623,'ps','~']],
+ lanes:['PHI1','sub','net31<0>','net31<1>','net31<2>','net31<3>','=net31'],win:5,
+ figs:[f('sub','SUB critical path in schematic: 277.3 ps from the buffered clock (M1) to the last adder output to settle (M2).'),f('add_sch','Adder/subtractor schematic: four even/odd slice pairs and the overflow circuit.')]},
+{id:'mux',name:'Multiplexer',r:[D[0],38.15,D[1],39.45],
+ html:`<p>Selects which result goes to the accumulator: the memory byte (GET), the adder (ADD, SUB) or the shifter (everything else). Each bit is three NMOS pass transistors.</p><p>NMOS-only switches cannot pass a full logic 1, which shows in the waveform below as a reduced high level. The inverters in the next latch restore it.</p>`,
+ lanes:['mux_mem','mux_add','mux_shift','net43<0>','net43<1>','net43<3>','=net43'],win:4,
+ figs:[f('mux1','One-bit 3:1 multiplexer schematic.'),f('mux8','8-bit multiplexer schematic.')]},
+{id:'acc',name:'Accumulator latch (PHI2)',r:[D[0],39.4,D[1],41.7],
+ html:`<p>The second half of the accumulator register, transparent while PHI2 is high. It captures the selected result and drives it back up the datapath to the PHI1 latch, and down to the bus driver for PUT.</p>`,
+ lanes:['PHI2','net43<3>','acc<3>','net43<1>','acc<1>','=acc'],win:4,
+ figs:[f('latch8','8-bit latch schematic.'),f('latch1','One-bit latch schematic.')]},
+{id:'drv',name:'Bus drivers',r:[10.25,41.7,29.4,48.4],
+ html:`<p>Three rows of tri-state drivers. Together with the SRAM read driver they control who drives the internal and external buses. Each row makes its own complement of the enable signal with a large inverter, at a fanout of 5.33.</p>`,
+ subs:[['Accumulator to internal bus',[10.25,41.6,29.4,44.0],'Enabled by drv_enable, for PUT.'],['External to internal bus',[10.25,43.8,29.4,46.3],'Enabled by LOAD_BUS, for LOAD.'],['Internal to external bus',[10.25,46.1,29.4,48.4],'Enabled by STORE_BUS, for STORE.']],
+ lanes:['LOAD_BUS','EXT_BUS<0>','EXT_BUS<1>','EXT_BUS<2>','internal_bus<0>','internal_bus<1>','internal_bus<2>','=internal_bus'],win:1,
+ figs:[f('drv1','Single-bit bus driver schematic.'),f('drv8','8-bit bus driver schematic.')]},
+{id:'pla',name:'Instruction decoder (PLA)',r:[5.27,21.7,9.95,34.35],
+ html:`<p>A pseudo-NMOS PLA that turns the 3-bit opcode into ten control signals. Espresso reduced the logic to eight product terms.</p><p>The PMOS loads are always on, so the outputs never reach a full logic 0. Inverters on every output restore it. The loads are 80 nm long instead of 60 nm to reduce the static current, which is likely the main source of the core's static power.</p>`,
+ facts:[['Product terms','8'],['Outputs','10'],['PMOS load','150 nm wide, 80 nm long']],
+ subs:[['Inverters above',[5.27,21.7,9.9,23.5],'Placed above the array because they could not be pitch-matched to it.'],['AND and OR planes',[5.27,23.4,9.95,30.4],'Eight product lines and ten control outputs.'],['Inverters below',[5.27,30.4,9.9,34.35],'Buffer the control outputs. The largest drive the bus driver enables.']],
+ extra0:'tt',lanes:['INSTR<0>','INSTR<1>','INSTR<2>','mem_read','mem_write','sub','byp','mux_mem','mux_add','mux_shift'],win:-1,
+ figs:[f('pla_top','Top-level PLA schematic with input and output inverters.'),f('pla_core','PLA product (AND) and OR planes.'),f('notes2','Handwritten notes: PLA implementation and layout planning.')]},
+{id:'clk',name:'Clock buffers',r:[6.15,13.75,9.75,15.8],
+ html:`<p>Two-stage buffers for PHI1 and PHI2, sized for approximately a fanout of four. The first stage has an effort of 4. The second PHI1 stage has an effort of 6.33, because PHI1 also drives the wordline decoder and the write NAND in the SRAM.</p><p>That is slightly slower than ideal, but the smaller inverter fit the layout better. Slewing in the extracted simulations suggests larger buffers could have been used.</p>`,
+ facts:[['PHI1 load','about 11.4 um of gate width'],['First stage','300 nm / 150 nm'],['Second stage','3 fingers of 400 nm / 200 nm']],
+ lanes:['PHI1','PHI2'],win:-1,figs:[f('clkbuf','Two-stage clock buffer schematic.')]},
+{id:'ctl',name:'Control latches',r:[5.35,39.2,11.55,41.8],
+ html:`<p>Three single-bit latches hold the multiplexer selects through the second half of the cycle, so a new opcode cannot change the result being written to the accumulator. They use the same cells as the datapath latches and sit in the same row. A fourth one, beside the adder, holds the sub signal.</p>`,
+ lanes:['PHI1','mux_mem','mux_add','mux_shift','sub'],win:-1,figs:[f('latch1','One-bit latch schematic.')]},
+{id:'cap',name:'Decoupling capacitors',r:[5.3,34.9,10.15,48.3],
+ html:`<p>MOS capacitors between power and ground, placed wherever there was room. Each has a width and length under 2 um to reduce resistive shielding, which would make the capacitor less effective.</p>`,
+ hit:[[5.3,34.95,9.7,39.1],[5.3,41.85,10.15,48.3]],figs:[f('decap','Decoupling capacitor schematic.')]}
+];
+const OPS={NOP:['000','Does nothing. The accumulator recirculates through the bypassed shifter.',['lata','shift','mux','acc']],LOAD:['001','Mem[i] = external bus.',['drv','sram']],STORE:['010','External bus = Mem[i].',['sram','drv']],GET:['011','Acc = Mem[i].',['sram','latm','mux','acc']],PUT:['100','Mem[i] = Acc.',['acc','drv','sram']],ADD:['101','Acc = Acc + Mem[i].',['sram','latm','lata','shift','add','mux','acc']],SUB:['110','Acc = Acc - Mem[i].',['sram','latm','lata','shift','add','mux','acc']],SHIFT:['111','Acc shifted left by instr<3:5>, filling with 0.',['lata','qual','shift','mux','acc']]};
+const TT=['X 100 0 0 0 1 0 0','X 100 0 1 0 1 1 0','X 100 0 0 1 1 0 1','X 001 0 0 1 X 0 0','X 100 1 1 0 1 0 0','0 010 0 0 1 1 0 0','1 010 0 0 1 1 0 0','X 100 0 0 0 0 0 0'];
+const CYC=['NOP','LOAD 0','LOAD 1','GET 0','ADD 1','SUB 1','SHIFT 1'];
+const NICE={net24:'old acc',net36:'shift out',net31:'adder out',net43:'mux out',internal_bus:'int. bus',mem_latch:'mem latch',acc:'acc',EXT_BUS:'ext. bus'};
+const nm=s=>{const m=s.match(/^(\w+?)<(\d)>$/);return m&&NICE[m[1]]?NICE[m[1]]+'<'+m[2]+'>':NICE[s]||s};
+const esc=s=>s.replace(/<(?=\d)/g,'&lt;');
+const by=id=>B.find(b=>b.id===id);
+let cur=B[0],sub=-1,lock=null,path=[],op='',WD=null,win=-1,hx=null;
+/* ---------- layout canvas ---------- */
+const full=document.createElement('canvas');full.width=W;full.height=H;
+const cv=$('#stage canvas'),cx=cv.getContext('2d'),mc=$('#map canvas'),mx=mc.getContext('2d');
+const on=Object.fromEntries(LAY.map(l=>[l[0],true])),imgs={};
+let V={x:W/2,y:H/2,k:.1},anim=0;
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+function compose(){const c=full.getContext('2d');c.globalCompositeOperation='source-over';c.fillStyle='#000';c.fillRect(0,0,W,H);for(const [k] of LAY)if(on[k]&&imgs[k])c.drawImage(imgs[k],0,0);drawMap();draw()}
+function drawMap(){const w=mc.clientWidth*devicePixelRatio,h=mc.clientHeight*devicePixelRatio;if(!w)return;mc.width=w;mc.height=h;mx.imageSmoothingQuality='high';mx.drawImage(full,0,0,w,h)}
+const px=r=>[(r[0]-X0)*S,(r[1]-Y0)*S,(r[2]-X0)*S,(r[3]-Y0)*S];
+const box=()=>sub>=0?cur.subs[sub][1]:cur.r;
+const ins=()=>document.documentElement.dataset.style==='b'&&innerWidth>1080?[$('#map').offsetWidth+40,460,110,75]:[0,0,0,0];
+function fit(r){const p=px(r),I=ins(),w=cv.clientWidth-I[0]-I[1],h=cv.clientHeight-I[2]-I[3],m=cur.id==='core'&&sub<0?1.02:1.14;const k=Math.min(w/((p[2]-p[0])*m),h/((p[3]-p[1])*m),6);return{x:(p[0]+p[2])/2-(I[0]-I[1])/2/k,y:(p[1]+p[3])/2-(I[2]-I[3])/2/k,k}}
+function go(t){cancelAnimationFrame(anim);if(still.matches){V=t;draw();return}
+ const a={...V},t0=performance.now(),d=480;const f=n=>{const u=Math.min(1,(n-t0)/d),e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;const k=a.k*Math.pow(t.k/a.k,e);V={x:a.x+(t.x-a.x)*e,y:a.y+(t.y-a.y)*e,k};draw();if(u<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)}
+function draw(){const q=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;if(cv.width!==Math.round(w*q)||cv.height!==Math.round(h*q)){cv.width=Math.round(w*q);cv.height=Math.round(h*q)}
+ cx.setTransform(q,0,0,q,0,0);cx.fillStyle='#000';cx.fillRect(0,0,w,h);cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+ const ox=w/2-V.x*V.k,oy=h/2-V.y*V.k;cx.drawImage(full,ox,oy,W*V.k,H*V.k);
+ const R=r=>{const p=px(r);return[ox+p[0]*V.k,oy+p[1]*V.k,(p[2]-p[0])*V.k,(p[3]-p[1])*V.k]};
+ const tag=(s,x,y,c)=>{cx.font='600 14px '+getComputedStyle(document.body).fontFamily;const tw=cx.measureText(s).width;x=Math.max(4,Math.min(w-tw-12,x));y=Math.max(4,Math.min(h-24,y));cx.fillStyle='#000d';cx.beginPath();cx.roundRect(x,y,tw+10,20,10);cx.fill();cx.fillStyle=c;cx.fillText(s,x+5,y+15)};
+ if(cur.id!=='core'){const b=R(box());cx.fillStyle='#0009';cx.beginPath();cx.rect(0,0,w,h);cx.rect(b[0],b[1],b[2],b[3]);cx.fill('evenodd');cx.strokeStyle='#fff';cx.lineWidth=2;cx.strokeRect(...b);
+  if(sub<0&&cur.subs)for(const s of cur.subs){const c=R(s[1]);cx.setLineDash([6,4]);cx.lineWidth=1.5;cx.strokeStyle='#ffe14d';cx.strokeRect(...c);cx.setLineDash([]);tag(s[0],c[0]+4,c[1]+4,'#ffe14d')}
+  else tag(sub>=0?cur.subs[sub][0]:cur.name,b[0],b[1]-24,'#fff')}
+ else{for(const id of path){const b=by(id),c=R(b.r);cx.fillStyle='#ffe14d30';cx.fillRect(...c);cx.strokeStyle='#ffe14d';cx.lineWidth=2;cx.strokeRect(...c);tag(path.indexOf(id)+1+'. '+b.name,c[0]+4,c[1]+2,'#ffe14d')}
+  if(hot&&!path.length){const b=by(hot),c=R(b.r);cx.strokeStyle='#fff';cx.lineWidth=2;cx.strokeRect(...c);tag(b.name,c[0]+4,c[1]+4,'#fff')}}
+}
+/* ---------- map ---------- */
+let hot=null,timer=0;
+const spots=[];
+for(const b of B.slice(1))for(const r of b.hit||[b.r])spots.push([b.id,r]);
+$('#map').insertAdjacentHTML('beforeend',spots.map(([id,r])=>{const p=px(r);return`<button data-id="${id}" aria-label="${by(id).name}" title="${by(id).name}" style="left:${p[0]/W*100}%;top:${p[1]/H*100}%;width:${(p[2]-p[0])/W*100}%;height:${(p[3]-p[1])/H*100}%"></button>`}).join(''));
+function marks(){for(const e of document.querySelectorAll('#map button')){const id=e.dataset.id;e.classList.toggle('on',id===cur.id);e.classList.toggle('lock',id===lock);e.classList.toggle('path',path.includes(id)&&cur.id==='core')}
+ $('#hint').textContent=lock?'Locked on '+by(lock).name+'. Click it again to unlock.':(matchMedia('(hover:none)').matches?'Tap a block to zoom in.':'Hover over a block to zoom in. Click to lock it.')}
+const M=$('#map');
+M.addEventListener('pointerover',e=>{const b=e.target.closest('button');clearTimeout(timer);if(!b||lock||e.pointerType==='touch')return;timer=setTimeout(()=>show(b.dataset.id),110)});
+M.addEventListener('pointerleave',()=>clearTimeout(timer));
+M.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;clearTimeout(timer);const id=b.dataset.id;lock=lock===id?null:id;show(id,-1,true)});
+/* ---------- panel ---------- */
+const bars=b=>{const m=Math.max(...b.bars.map(x=>x[2])),same=new Set(b.bars.map(x=>x[3])).size===1;return`<h3>${b.barh}</h3>`+b.bars.map(([n,s,e,u,t=''])=>{const k=same?m:e;return`<div class="bar"><b>${n}</b><span>Schematic</span><span><i style="width:${s/k*62}%;background:var(--sch)"></i>${t}${s} ${u}</span><span>Extracted</span><span><i style="width:${e/k*62}%;background:var(--ext)"></i>${t}${e} ${u}</span></div>`}).join('')};
+const table=()=>`<h3>Truth table</h3><div class="scroll"><table><tr><th>Opcode</th><th>sub</th><th>mux</th><th>drv</th><th>write</th><th>read</th><th>byp</th><th>load</th><th>store</th></tr>${Object.keys(OPS).map((o,i)=>`<tr><th>${OPS[o][0]} ${o}</th>${TT[i].split(' ').map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function show(id,s=-1,force){if(!force&&id===cur.id&&s===sub)return;const ch=id!==cur.id;cur=by(id);sub=s;if(id!=='core'){path=[];op=''}
+ $('#where').textContent=cur.name;go(fit(box()));marks();
+ if(ch||!$('#panel').firstChild)panel();else subsOn();}
+function subsOn(){document.querySelectorAll('#subs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===sub))}
+function panel(){const b=cur,sz=b.id==='core'||(b.facts&&b.facts.some(x=>x[0]==='Size'))||b.id==='cap'?[]:[['Size','about '+(b.r[2]-b.r[0]).toFixed(1)+' x '+(b.r[3]-b.r[1]).toFixed(1)+' um']],F=[...sz,...(b.facts||[])];
+ let h=`<h2>${b.name}</h2>${esc(b.html)}`;
+ if(F.length)h+=`<dl class="facts">${F.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`;
+ if(b.ops)h+=`<h3>Run an instruction</h3><div id="ops">${Object.keys(OPS).map(o=>`<button data-op="${o}" aria-pressed="false">${o}</button>`).join('')}</div><p id="opx">Pick an instruction to see which blocks it uses.</p>`;
+ if(b.subs)h+=`<h3>Parts</h3><div id="subs">${b.subs.map(s=>`<button aria-pressed="false"><b>${s[0]}.</b> ${s[2]}</button>`).join('')}</div>`;
+ if(b.bars)h+=bars(b);
+ if(b.lanes)h+=`<h3>Waveforms</h3><div class="row" id="wbtn"><button data-w="-1">All</button>${CYC.map((c,i)=>`<button data-w="${i}">${c}</button>`).join('')}</div><svg id="wv" role="img" aria-label="Simulation waveforms"></svg><p class="note">Schematic simulation at 500 MHz, first seven instructions of the 20-instruction program. Move over the plot to read voltages.</p>`;
+ if(b.extra0)h+=table();
+ h+=b.extra||'';
+ h+=`<h3>From the report</h3>`+b.figs.map(g=>`<figure><button data-src="${g.src}" aria-label="Enlarge"><img loading="lazy" src="img/${g.src}.webp" alt=""></button><figcaption>${esc(g.cap)}</figcaption></figure>`).join('');
+ const P=$('#panel');P.innerHTML=h;P.scrollTop=0;win=b.win??-1;hx=null;if(b.lanes){ro.disconnect();ro.observe($('#wv'));wave()}}
+const P=$('#panel');
+P.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.op){op=op===t.dataset.op?'':t.dataset.op;path=op?OPS[op][2]:[];document.querySelectorAll('#ops button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.op===op));$('#opx').textContent=op?`${OPS[op][0]}: ${OPS[op][1]} Uses: ${path.map(i=>by(i).name).join(', ')}.`:'Pick an instruction to see which blocks it uses.';marks();go(fit(cur.r))}
+ else if(t.dataset.w){win=+t.dataset.w;hx=null;wave()}
+ else if(t.dataset.src){const d=$('#big');d.querySelector('img').src=`img/${t.dataset.src}.webp`;d.querySelector('span').textContent=t.parentNode.querySelector('figcaption').textContent;d.showModal()}
+ else if(t.parentNode.id==='subs'){const i=[...t.parentNode.children].indexOf(t);show(cur.id,i===sub?-1:i)}});
+$('#big').addEventListener('click',e=>{if(e.target.tagName!=='IMG'&&e.target.tagName!=='SPAN')$('#big').close()});
+/* ---------- waveforms ---------- */
+const COL=['#7fb0ff','#ffb028','#28cdaa','#ff8a8a','#d9a6ff','#e8e86a','#9be37a','#ffffff'];
+const at=(a,t)=>{let i=0;while(i<a.length-2&&a[i+2]<t)i+=2;if(i>=a.length-2)return a[a.length-1];const u=(t-a[i])/(a[i+2]-a[i]||1);return a[i+1]+Math.max(0,Math.min(1,u))*(a[i+3]-a[i+1])};
+function wave(){const s=$('#wv');if(!s||!WD||!cur.lanes)return;document.querySelectorAll('#wbtn button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.w===win));
+ const w=s.clientWidth;if(w<160)return;const L=88,Rr=8,lh=36,n=cur.lanes.length,h=24+n*lh+24,t0=win<0?.1:Math.max(.1,win*2),t1=win<0?14.1:Math.min(14.1,win*2+2.3),x=t=>L+(t-t0)/(t1-t0)*(w-L-Rr),tx=(X,Y,c,t,a='start',z=13)=>`<text x="${X}" y="${Y}" fill="${c}" font-size="${z}" text-anchor="${a}">${esc(t)}</text>`;
+ s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.style.height=h+'px';let o='';
+ for(let c=0;c<7;c++){const a=Math.max(t0,c*2+.2),b=Math.min(t1,c*2+2.2);if(b<=a)continue;o+=`<rect x="${x(a)}" y="20" width="${x(b)-x(a)}" height="${n*lh+4}" fill="${c%2?'#1d1d1d':'#0c0c0c'}"/>`;if(x(b)-x(a)>30)o+=tx((x(a)+x(b))/2,14,'#fff',win<0?CYC[c].split(' ')[0]:CYC[c],'middle',win<0?Math.min(13,(x(b)-x(a))/3.6):14)}
+ cur.lanes.forEach((q,i)=>{const y=24+i*lh,bus=q[0]==='=',k=bus?q.slice(1):q,c=bus?'#fff':COL[i%COL.length];
+  o+=tx(6,y+15,c,nm(k)+(bus?' value':''));
+  if(bus){for(let j=0;j<7;j++){const a=Math.max(t0,j*2+.2),b=Math.min(t1,j*2+2.2);if(b-a<.3)continue;let v=WD.v[k][j];if((/acc|net/.test(k)&&j<3)||(k==='net31'&&j<4)||(/bus|latch/i.test(k)&&(j===0||j===6))||(k==='EXT_BUS'&&j!==1&&j!==2))v='-';o+=`<rect x="${x(a)+1}" y="${y+4}" width="${x(b)-x(a)-2}" height="${lh-12}" fill="none" stroke="#fff"/>`+tx((x(a)+x(b))/2,y+21,'#fff',''+v,'middle',15)}}
+  else{const a=WD.w[k],Y=v=>(y+lh-6-v*(lh-14)).toFixed(1);let d=`M${x(t0)},${Y(at(a,t0))}`;for(let j=0;j<a.length;j+=2)if(a[j]>t0&&a[j]<t1)d+=`L${x(a[j]).toFixed(1)},${Y(a[j+1])}`;d+=`L${x(t1)},${Y(at(a,t1))}`;o+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="1.5"/>`;if(hx!=null)o+=tx(6,y+30,'#fff',at(a,hx).toFixed(2)+' V')}});
+ const st=win<0?2:.5;for(let t=Math.ceil(t0/st)*st;t<=t1-.05;t+=st)o+=tx(x(t),h-6,'#fff',t.toFixed(win<0?0:1),'middle');o+=tx(6,h-6,'#fff',hx!=null?hx.toFixed(3)+' ns':'time (ns)');
+ if(hx!=null)o+=`<line x1="${x(hx)}" x2="${x(hx)}" y1="20" y2="${h-22}" stroke="#fff" stroke-dasharray="3 3"/>`;
+ s.innerHTML=o;s.onpointermove=e=>{const r=s.getBoundingClientRect(),t=t0+(e.clientX-r.left-L)/(w-L-Rr)*(t1-t0);hx=t<t0||t>t1?null:t;wave()};s.onpointerleave=()=>{hx=null;wave()}}
+let rw=0;const ro=new ResizeObserver(e=>{const w=e[0].contentRect.width;if(w!==rw){rw=w;wave()}});
+/* ---------- stage input ---------- */
+const st=$('#stage');let dr=null;
+const um=e=>{const r=cv.getBoundingClientRect();return[(V.x+(e.clientX-r.left-r.width/2)/V.k)/S+X0,(V.y+(e.clientY-r.top-r.height/2)/V.k)/S+Y0]};
+const inR=(p,r)=>p[0]>=r[0]&&p[0]<=r[2]&&p[1]>=r[1]&&p[1]<=r[3];
+const pick=p=>{const s=spots.filter(s=>inR(p,s[1])).sort((a,b)=>(a[1][2]-a[1][0])*(a[1][3]-a[1][1])-(b[1][2]-b[1][0])*(b[1][3]-b[1][1]))[0];return s?s[0]:null};
+st.addEventListener('pointerdown',e=>{if(e.button)return;dr={x:e.clientX,y:e.clientY,vx:V.x,vy:V.y,m:0};if(e.pointerType!=='touch')st.setPointerCapture(e.pointerId)});
+st.addEventListener('pointermove',e=>{if(dr&&e.pointerType!=='touch'){const a=e.clientX-dr.x,b=e.clientY-dr.y;if(Math.hypot(a,b)>4)dr.m=1;if(dr.m){cancelAnimationFrame(anim);st.classList.add('drag');V={...V,x:dr.vx-a/V.k,y:dr.vy-b/V.k};draw()}return}
+ if(cur.id==='core'){const n=pick(um(e));if(n!==hot){hot=n;st.style.cursor=n?'pointer':'';draw()}}else st.style.cursor=''});
+st.addEventListener('pointerup',e=>{const d=dr;dr=null;st.classList.remove('drag');if(!d||d.m)return;const p=um(e);if(cur.id!=='core'&&cur.subs){const i=cur.subs.findIndex(s=>inR(p,s[1]));if(i>=0){show(cur.id,i===sub?-1:i);return}}const n=pick(p);if(n&&n!==cur.id){lock=n;hot=null;show(n)}});
+st.addEventListener('pointercancel',()=>dr=null);st.addEventListener('pointerleave',()=>{if(hot){hot=null;draw()}});
+const zoom=f=>go({...V,k:Math.max(.05,Math.min(6,V.k*f))});
+st.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();cancelAnimationFrame(anim);V={...V,k:Math.max(.05,Math.min(6,V.k*Math.exp(-e.deltaY*.006)))};draw()},{passive:false});
+$('#zin').onclick=()=>zoom(1.6);$('#zout').onclick=()=>zoom(1/1.6);
+const step=d=>{const i=(B.indexOf(cur)+d+B.length)%B.length;lock=null;show(B[i].id)};
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);$('#home').onclick=()=>{lock=null;path=[];op='';show('core',-1,true);panel()};
+addEventListener('keydown',e=>{if($('#big').open)return;if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key==='Escape')$('#home').click()});
+$('#layers').innerHTML=LAY.map(l=>`<button data-l="${l[0]}" aria-pressed="true"><i style="background:${l[2]}"></i>${l[1]}</button>`).join('')+'<button data-l="all">All layers</button>';
+$('#layers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.l;if(k==='all')for(const l of LAY)on[l[0]]=true;else on[k]=!on[k];document.querySelectorAll('#layers [aria-pressed]').forEach(x=>x.setAttribute('aria-pressed',on[x.dataset.l]));compose()});
+const rs=new ResizeObserver(()=>{drawMap();cancelAnimationFrame(anim);V=fit(box());draw()});rs.observe(st);rs.observe(M);
+panel();marks();
+document.fonts?.ready.then(()=>{draw();wave()});
+fetch('waves.json').then(r=>r.json()).then(j=>{WD=j;wave()}).catch(()=>{const n=$('.note');if(n)n.textContent='The waveform data did not load. Reload the page to try again.'});
+let got=0;
+Promise.all(LAY.map(l=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{imgs[l[0]]=i;$('#load').textContent=`Loading layout... ${++got} of ${LAY.length} layers`;ok()};i.onerror=no;i.src=`img/${l[0]}.webp`}))).then(()=>{$('#load').remove();compose()}).catch(()=>{$('#load').textContent='Part of the layout did not load. Reload the page to try again.';compose()});
+}
+</script></body></html>
